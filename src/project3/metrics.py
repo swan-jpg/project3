@@ -37,19 +37,39 @@ class VaR:
 
     # Expected shortfall
     def conditional_var(self):
-        pass
+        sorted_pnl = self.pnl.sort_values()
+        tail_values = int((1-self.confidence) * (len(sorted_pnl)))
 
-def max_drawdown(exposure):
-    returns_pct = portfolio_pnl(exposure)
+        tail_pnl_avg = sorted_pnl.iloc[:tail_values].mean()
+        return -tail_pnl_avg
 
-    value = (1 + returns_pct).cumprod()
-    peak = value.cummax().clip(lower=1.0)
-    dd_pct = value / peak - 1
+def max_drawdown(returns, portfolio, start):
+    pnl = portfolio_pnl(returns, portfolio).dropna()
+    value = start + pnl.cumsum()
+
+    peak = value.cummax().clip(lower=start)
+    drawdown_pct = value / peak - 1
+
+    mdd_pct = drawdown_pct.min()
+    if mdd_pct == 0: 
+        return {"mdd_pct": 0.0, 
+                "mdd_dollars": 0.0, 
+                "peak_date": None,
+                "trough_date": None, 
+                "duration_days": 0
+                }
+
+    trough_date = drawdown_pct.idxmin()
+    peak_value = peak.loc[trough_date]
+    peak_date = value.loc[:trough_date].idxmax()
 
     return {
-        "mdd_pct": dd_pct.min(),
-        "trough_date": dd_pct.idxmin(),
+        "mdd_pct": mdd_pct,
+        "mdd_dollars": (value - peak).loc[trough_date],
+        "peak_date": peak_date,
+        "trough_date": trough_date
     }
+
 if __name__ == "__main__":
     pass
 
